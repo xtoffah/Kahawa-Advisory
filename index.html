@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0e0804">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Kahawa Advisory — Kenya weather forecasts for farmers, in plain language">
+<title>Kahawa Advisory</title>
+
+<!-- PWA manifest inline -->
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22Kahawa%20Advisory%22%2C%22short_name%22%3A%22Kahawa%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230e0804%22%2C%22theme_color%22%3A%22%23c8820a%22%7D">
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<style>
+/* ── RESET & TOKENS ─────────────────────────────────────── */
+:root{
+  --bg:     #0e0804;
+  --bg2:    #1a0e08;
+  --bg3:    #261406;
+  --gold:   #c8820a;
+  --gold2:  #e8a030;
+  --cream:  #f5ede0;
+  --parch:  #faf4eb;
+  --roast:  #5c2d0e;
+  --mah:    #3a1a0a;
+  --car:    #9a5a1a;
+  --cherry: #a01a1a;
+  --cherry-lt:#fdecea;
+  --grn:    #2a6020;
+  --grn-lt: #e4f7e8;
+  --amb:    #c07010;
+  --amb-lt: #fdf0d8;
+  --sky:    #1a4a7a;
+  --sky-lt: #e4f0fa;
+  --mud:    #7a5a40;
+  --bord:   rgba(92,45,14,.12);
+  --sans:   'DM Sans',   sans-serif;
+  --serif:  'Playfair Display', Georgia, serif;
+  --mono:   'DM Mono',   monospace;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+*{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent }
+html{ height:100%; overflow:hidden }
+body{
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--cream);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── TOP NAV ─────────────────────────────────────────────── */
+.topnav{
+  flex-shrink: 0;
+  padding: 12px 16px 8px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg);
+  position: relative;
+  z-index: 20;
+}
+.nav-brand{
+  display: flex; align-items: center; gap: 8px;
+}
+.nav-icon{
+  width: 32px; height: 32px;
+  background: var(--roast);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+}
+.nav-title{
+  font-family: var(--serif);
+  font-size: 17px; font-weight: 700;
+  color: var(--cream);
+}
+.nav-meta{
+  text-align: right;
+}
+.nav-period{
+  font-family: var(--mono);
+  font-size: 9px; color: var(--gold);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.nav-updated{
+  font-size: 10px; color: rgba(245,237,224,.3);
+  margin-top: 1px;
+}
+.live-dot{
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #4ecb7a;
+  margin-right: 4px;
+  animation: blink 2.5s ease-in-out infinite;
+}
+@keyframes blink{ 0%,100%{opacity:1} 50%{opacity:.25} }
+
+/* ── REGION TABS ─────────────────────────────────────────── */
+.region-tabs{
+  flex-shrink: 0;
+  padding: 0 12px 8px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.region-tabs::-webkit-scrollbar{ display:none }
+.rt{
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 20px;
+  padding: 6px 13px;
+  font-size: 12px; font-weight: 600;
+  color: rgba(245,237,224,.45);
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--sans);
+  transition: all .15s;
+}
+.rt.active{
+  background: var(--roast);
+  border-color: rgba(200,130,10,.4);
+  color: var(--cream);
+}
+
+/* ── CARD SCROLL AREA ────────────────────────────────────── */
+.scroll-area{
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 12px calc(80px + var(--safe-bottom));
+  overscroll-behavior: contain;
+}
+
+/* ── THE CARD ─────────────────────────────────────────────── */
+.card{
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--parch);
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  margin-bottom: 12px;
+  transform: translateY(20px);
+  opacity: 0;
+  animation: slideUp .35s ease forwards;
+}
+@keyframes slideUp{ to{ transform:translateY(0); opacity:1 } }
+
+.mast{
+  padding: 18px 18px 15px;
+  position: relative; overflow: hidden;
+}
+.mast::before{
+  content: '☕';
+  position: absolute; right: -8px; bottom: -10px;
+  font-size: 72px; opacity: .07; line-height: 1;
+  pointer-events: none;
+}
+.mast-top{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px }
+.m-brand{ font-family:var(--serif); font-size:13px; font-weight:700; color:rgba(245,237,224,.9) }
+.m-region{ font-family:var(--serif); font-size:20px; font-weight:700; color:var(--cream); line-height:1.15 }
+.m-counties{ font-size:9px; color:rgba(245,237,224,.48); margin-top:3px; line-height:1.4 }
+.m-badge{ background:rgba(245,237,224,.1); border:1px solid rgba(245,237,224,.13); border-radius:7px; padding:5px 9px; text-align:right; flex-shrink:0 }
+.mb-period{ font-family:var(--mono); font-size:9px; color:var(--car); font-weight:500; line-height:1.4 }
+.var-strip{ display:flex; gap:4px; flex-wrap:wrap; margin-top:7px }
+.vtag{ font-family:var(--mono); font-size:8px; color:var(--car); background:rgba(200,130,10,.12); border:1px solid rgba(200,130,10,.2); border-radius:3px; padding:2px 6px }
+
+/* ALERT */
+.alert-bar{ padding:10px 14px; display:flex; align-items:flex-start; gap:8px; font-size:12px; font-weight:600; line-height:1.35; border-bottom:1px solid var(--bord) }
+.ab-dot{ width:9px; height:9px; border-radius:50%; flex-shrink:0; margin-top:3px }
+.al-gold  { background:#fff8e4 } .al-gold   .ab-dot{ background:var(--gold) }   .al-gold  .ab-t{ color:#3a2008 }
+.al-red   { background:var(--cherry-lt) } .al-red    .ab-dot{ background:var(--cherry) } .al-red   .ab-t{ color:#5a0808 }
+.al-green { background:var(--grn-lt) } .al-green  .ab-dot{ background:var(--grn) }    .al-green .ab-t{ color:#0a3010 }
+.al-sky   { background:var(--sky-lt) } .al-sky    .ab-dot{ background:var(--sky) }    .al-sky   .ab-t{ color:#0a2050 }
+
+/* COFFEE STAGE TRACK */
+.stage-track{ padding:10px 14px 9px; background:var(--cream); border-bottom:1px solid var(--bord) }
+.st-lbl{ font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.08em; color:var(--mud); margin-bottom:7px }
+.st-steps{ display:flex; align-items:center }
+.st-step{ flex:1; text-align:center; position:relative }
+.st-step::after{ content:''; position:absolute; right:0; top:7px; width:100%; height:2px; background:var(--bord); z-index:0 }
+.st-step:last-child::after{ display:none }
+.st-dot{ width:16px; height:16px; border-radius:50%; background:#e0d4c4; border:2px solid var(--bord); margin:0 auto 3px; position:relative; z-index:1; display:flex; align-items:center; justify-content:center; font-size:7px }
+.st-step.done .st-dot{ background:var(--roast); border-color:var(--roast); color:var(--cream) }
+.st-step.now  .st-dot{ background:var(--gold);  border-color:var(--gold);  color:#1c0e06 }
+.st-step.done::after{ background:var(--roast) }
+.st-nm{ font-size:7px; font-weight:600; color:#b0a090; line-height:1.2 }
+.st-step.done .st-nm{ color:var(--roast) }
+.st-step.now  .st-nm{ color:var(--amb); font-weight:700 }
+
+/* WX STRIP */
+.wx-strip{ display:grid; grid-template-columns:1fr 1fr 1fr; background:#ede5d5; border-bottom:1px solid var(--bord) }
+.wx-col{ padding:11px 6px 10px; text-align:center; border-right:1px solid var(--bord) }
+.wx-col:last-child{ border-right:none }
+.wx-t{ font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--mud); margin-bottom:6px }
+.wx-e{ font-size:28px; display:block; margin-bottom:4px; line-height:1 }
+.wx-d{ font-size:10px; font-weight:600; color:#1c0e06; line-height:1.25; margin-bottom:4px }
+.prob{ display:inline-block; font-family:var(--mono); font-size:8px; font-weight:500; padding:2px 7px; border-radius:20px }
+.ph{ background:rgba(160,26,26,.1); color:var(--cherry) }
+.pm{ background:rgba(192,112,16,.1); color:var(--amb) }
+.pl{ background:rgba(42,96,32,.1);   color:var(--grn) }
+.pc{ background:#f0f0e8; color:#909080 }
+
+/* TEMP ROW */
+.temp-row{ display:flex; background:#2a1408 }
+.tr{ flex:1; padding:9px 12px; text-align:center; border-right:1px solid rgba(255,255,255,.07) }
+.tr:last-child{ border-right:none }
+.tr-i{ font-size:12px; margin-bottom:1px }
+.tr-v{ font-family:var(--serif); font-size:24px; font-weight:700; color:var(--cream); line-height:1 }
+.ice{ color:#90c8ff!important }
+.hot-c{ color:var(--gold)!important }
+.tr-d{ font-size:9px; color:rgba(245,237,224,.38); margin-top:2px }
+
+/* TOWN TABLE */
+.town-section{ padding:10px 14px 0; background:var(--parch); border-bottom:1px solid var(--bord) }
+.tt-lbl{ font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.08em; color:var(--mud); margin-bottom:6px }
+.tt-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:10px }
+.tt-cell{ background:#f0e8d8; border-radius:6px; padding:5px 4px; text-align:center }
+.tt-cell.cold{ border:1px solid rgba(26,74,122,.2) }
+.tt-cell.hot{ border:1px solid rgba(160,26,26,.2) }
+.tt-n{ font-size:8px; font-weight:600; color:var(--mud); margin-bottom:2px; line-height:1.1 }
+.tt-max{ font-family:var(--mono); font-size:12px; font-weight:700; color:#1c0e06 }
+.tt-cell.hot .tt-max{ color:var(--cherry) }
+.tt-min{ font-family:var(--mono); font-size:9px; color:var(--mud); margin-top:1px }
+.tt-cell.cold .tt-min{ color:var(--sky) }
+
+/* ADVISORY */
+.advisory{ padding:11px 14px 12px; background:var(--parch) }
+.adv-lbl{ font-family:var(--mono); font-size:8px; font-weight:500; text-transform:uppercase; letter-spacing:.09em; color:var(--mud); margin-bottom:8px; display:flex; align-items:center; gap:5px }
+.adv-lbl::after{ content:''; flex:1; height:1px; background:var(--bord) }
+.ai{ display:flex; gap:8px; align-items:flex-start; padding:8px 10px; border-radius:9px; margin-bottom:5px; font-size:12px; font-weight:500; line-height:1.4; border:1px solid transparent }
+.ai:last-child{ margin-bottom:0 }
+.a-opportunity{ background:#fdf8ec; border-color:rgba(200,130,10,.16); color:#3a2008 }
+.a-danger     { background:var(--cherry-lt); border-color:rgba(160,26,26,.12); color:#5a0a0a }
+.a-caution    { background:var(--amb-lt);    border-color:rgba(192,112,16,.12); color:#4a2a05 }
+.a-do         { background:var(--grn-lt);    border-color:rgba(42,96,32,.12);  color:#0a3005 }
+.a-info       { background:var(--sky-lt);    border-color:rgba(26,74,122,.1);  color:#0a2050 }
+.ai-ic{ font-size:15px; flex-shrink:0; margin-top:1px }
+.ai-tx strong{ font-weight:700 }
+
+/* MARKET NOTE */
+.mkt{ margin:8px 14px 0; background:#1c0e06; border-radius:9px; padding:9px 12px; display:flex; align-items:flex-start; gap:7px }
+.mkt-i{ font-size:13px; flex-shrink:0; margin-top:1px }
+.mkt-t{ font-size:11px; color:rgba(245,237,224,.65); line-height:1.5 }
+.mkt-t strong{ color:var(--gold) }
+
+/* CARD FOOTER */
+.card-foot{ background:var(--cream); border-top:1px solid var(--bord); padding:10px 14px; margin-top:10px; display:flex; justify-content:space-between; align-items:center }
+.cf-src{ font-family:var(--mono); font-size:8px; color:var(--mud); line-height:1.6 }
+.cf-btns{ display:flex; gap:7px }
+.btn-share{ background:#25D366; color:#fff; font-size:11px; font-weight:700; padding:7px 14px; border-radius:20px; font-family:var(--sans); border:none; cursor:pointer; display:flex; align-items:center; gap:4px; transition:transform .1s }
+.btn-share:active{ transform:scale(.95) }
+.btn-dl{ background:rgba(200,130,10,.15); color:var(--gold); border:1px solid rgba(200,130,10,.25); font-size:11px; font-weight:700; padding:7px 12px; border-radius:20px; font-family:var(--sans); cursor:pointer; display:flex; align-items:center; gap:4px; transition:all .1s }
+.btn-dl:active{ transform:scale(.95) }
+
+/* ── BOTTOM NAV ──────────────────────────────────────────── */
+.bottomnav{
+  flex-shrink: 0;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: rgba(14,8,4,.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(200,130,10,.15);
+  padding: 10px 20px;
+  padding-bottom: max(10px, var(--safe-bottom));
+  display: flex;
+  gap: 8px;
+}
+.bn-share-all{
+  flex: 1;
+  background: rgba(200,130,10,.12);
+  color: var(--gold);
+  border: 1px solid rgba(200,130,10,.25);
+  border-radius: 12px;
+  padding: 10px;
+  font-family: var(--sans);
+  font-size: 12px; font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  transition: background .15s;
+}
+.bn-share-all:active{ background:rgba(200,130,10,.22) }
+.bn-dl-all{
+  background: rgba(37,211,102,.1);
+  color: #25D366;
+  border: 1px solid rgba(37,211,102,.2);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-family: var(--sans);
+  font-size: 12px; font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  white-space: nowrap;
+  transition: background .15s;
+}
+.bn-dl-all:active{ background:rgba(37,211,102,.18) }
+
+/* ── LOADING / ERROR ─────────────────────────────────────── */
+.loading{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  gap: 12px;
+}
+.loading-icon{ font-size: 36px; animation: spin 2s linear infinite }
+@keyframes spin{ to{ transform:rotate(360deg) } }
+.loading-text{ font-family:var(--mono); font-size:11px; color:rgba(245,237,224,.4); letter-spacing:.08em; text-transform:uppercase }
+
+.error-state{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+.error-icon{ font-size: 36px }
+.error-title{ font-family:var(--serif); font-size:18px; color:var(--cream) }
+.error-text{ font-size:12px; color:rgba(245,237,224,.5); line-height:1.7 }
+.retry-btn{
+  background: rgba(200,130,10,.15);
+  color: var(--gold);
+  border: 1px solid rgba(200,130,10,.25);
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-family: var(--sans);
+  font-size: 13px; font-weight: 600;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+/* ── TOAST ───────────────────────────────────────────────── */
+.toast{
+  position: fixed;
+  bottom: calc(70px + var(--safe-bottom));
+  left: 50%; transform: translateX(-50%) translateY(20px);
+  background: rgba(37,211,102,.9);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 11px; font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 20px;
+  letter-spacing: .05em;
+  opacity: 0;
+  transition: all .25s;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 100;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0) }
+
+/* ── REGION HEADER COLORS ────────────────────────────────── */
+.hdr-central  { background: linear-gradient(150deg, #1a5a2a, #0d3318) }
+.hdr-western  { background: linear-gradient(150deg, #1a4a7a, #0d2a55) }
+.hdr-eastern  { background: linear-gradient(150deg, #6a4a0a, #3a2505) }
+.hdr-coast    { background: linear-gradient(150deg, #0a5a7a, #053a55) }
+.hdr-northeast{ background: linear-gradient(150deg, #8a2a0a, #550d02) }
+.hdr-northwest{ background: linear-gradient(150deg, #5a3a0a, #2a1a03) }
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<div class="topnav">
+  <div class="nav-brand">
+    <div class="nav-icon">☕</div>
+    <div class="nav-title">Kahawa Advisory</div>
+  </div>
+  <div class="nav-meta">
+    <div class="nav-period" id="nav-period">
+      <span class="live-dot"></span>Loading…
+    </div>
+    <div class="nav-updated" id="nav-updated"></div>
+  </div>
+</div>
+
+<!-- REGION TABS -->
+<div class="region-tabs" id="region-tabs"></div>
+
+<!-- SCROLL AREA -->
+<div class="scroll-area" id="scroll-area">
+  <div class="loading" id="loading-state">
+    <div class="loading-icon">☕</div>
+    <div class="loading-text">Fetching latest forecast…</div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottomnav">
+  <button class="bn-share-all" onclick="shareCurrentCard()">📲 &nbsp;Share this region</button>
+  <button class="bn-dl-all" onclick="downloadCurrentCard()">⬇ Save</button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ───────────────────────────────────────────────────────────
+// In production, this JSON file is generated by kmd_scraper.py
+// In this demo, we embed the latest data directly as a fallback
+const FORECAST_JSON_URL = 'data/forecast.json';
+
+const REGION_ORDER = ['central','western','eastern','coast','northeast','northwest'];
+const REGION_LABELS = {
+  central:   'Central & NBI',
+  western:   'Western',
+  eastern:   'Eastern',
+  coast:     'Coast',
+  northeast: 'North East',
+  northwest: 'North West',
+};
+const REGION_CROPS = {
+  central:   ['Ruiru 11','Batian','SL28','SL34'],
+  western:   ['Maize H614D','Tea KTDA','Sugarcane'],
+  eastern:   ['Maize DT','Mango','Green grams'],
+  coast:     ['Cashew','Coconut','Cassava'],
+  northeast: ['Livestock','Sorghum','Cowpeas'],
+  northwest: ['Livestock','Camel','Goats'],
+};
+const PROB_CLASS = { ph:'ph', pm:'pm', pl:'pl', pc:'pc' };
+const ADV_CLASS = {
+  opportunity: 'a-opportunity',
+  danger:      'a-danger',
+  caution:     'a-caution',
+  do:          'a-do',
+  info:        'a-info',
+};
+
+let forecast = null;
+let activeRegion = 'central';
+
+// ── FETCH DATA ────────────────────────────────────────────────────────
+async function loadForecast() {
+  try {
+    const res = await fetch(FORECAST_JSON_URL + '?t=' + Date.now());
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    forecast = await res.json();
+    init(forecast);
+  } catch(e) {
+    // Fall back to the embedded demo data
+    console.warn('forecast.json not found, using embedded demo data:', e.message);
+    forecast = DEMO_DATA;
+    init(forecast);
+  }
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────
+function init(data) {
+  // Top nav
+  document.getElementById('nav-period').innerHTML =
+    `<span class="live-dot"></span>${data.period}`;
+  const d = new Date(data.fetched_at || Date.now());
+  document.getElementById('nav-updated').textContent =
+    `Updated ${d.toLocaleDateString('en-KE',{day:'numeric',month:'short'})}`;
+
+  // Region tabs
+  const tabsEl = document.getElementById('region-tabs');
+  tabsEl.innerHTML = REGION_ORDER.map(k => `
+    <button class="rt ${k === activeRegion ? 'active' : ''}"
+            onclick="switchRegion('${k}', this)">
+      ${REGION_LABELS[k]}
+    </button>`).join('');
+
+  renderRegion(activeRegion);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────
+function switchRegion(key, btn) {
+  activeRegion = key;
+  document.querySelectorAll('.rt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRegion(key);
+
+  // Scroll to top of scroll area
+  document.getElementById('scroll-area').scrollTop = 0;
+}
+
+function renderRegion(key) {
+  const area = document.getElementById('scroll-area');
+  const r = forecast.regions[key];
+
+  if (!r) {
+    area.innerHTML = `<div class="error-state">
+      <div class="error-icon">🌧️</div>
+      <div class="error-title">Data unavailable</div>
+      <div class="error-text">Region data is missing from the forecast.</div>
+    </div>`;
+    return;
+  }
+
+  const crops = REGION_CROPS[key] || [];
+  const varTags = crops.map(c => `<span class="vtag">${c}</span>`).join('');
+
+  const stageHTML = r.show_coffee_stage ? `
+    <div class="stage-track">
+      <div class="st-lbl">Coffee calendar — where you are now</div>
+      <div class="st-steps">
+        <div class="st-step done"><div class="st-dot">✓</div><div class="st-nm">Main harvest</div></div>
+        <div class="st-step done"><div class="st-dot">✓</div><div class="st-nm">Prune &amp; rest</div></div>
+        <div class="st-step now"><div class="st-dot">🌸</div><div class="st-nm">Blossom trigger</div></div>
+        <div class="st-step ahead"><div class="st-dot">○</div><div class="st-nm">Cherry set</div></div>
+        <div class="st-step ahead"><div class="st-dot">○</div><div class="st-nm">Fly crop</div></div>
+      </div>
+    </div>` : '';
+
+  const townsHTML = (r.towns && r.towns.length) ? `
+    <div class="town-section">
+      <div class="tt-lbl">Town temperatures this week (°C)</div>
+      <div class="tt-grid">${r.towns.map(t => `
+        <div class="tt-cell${t.cold?' cold':''}${t.hot?' hot':''}">
+          <div class="tt-n">${t.name}</div>
+          <div class="tt-max">${t.max}°</div>
+          <div class="tt-min">${t.min}°</div>
+        </div>`).join('')}
+      </div>
+    </div>` : '';
+
+  const advHTML = (r.advisory || []).map(a => `
+    <div class="ai ${ADV_CLASS[a.type] || 'a-info'}">
+      <span class="ai-ic">${a.icon}</span>
+      <div class="ai-tx">${a.text}</div>
+    </div>`).join('');
+
+  const mktHTML = r.market_note ? `
+    <div class="mkt">
+      <div class="mkt-i">📈</div>
+      <div class="mkt-t">${r.market_note}</div>
+    </div>` : '';
+
+  area.innerHTML = `
+  <div class="card" id="active-card">
+    <div class="mast hdr-${key}">
+      <div class="mast-top">
+        <div>
+          <div class="m-brand">☕ Kahawa Advisory</div>
+          <div class="m-region">${r.name}</div>
+          <div class="m-counties">${r.counties}</div>
+          <div class="var-strip">${varTags}</div>
+        </div>
+        <div class="m-badge">
+          <div class="mb-period">${forecast.period}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-bar al-${r.alert_type || 'gold'}">
+      <div class="ab-dot"></div>
+      <div class="ab-t">${r.alert_text}</div>
+    </div>
+
+    ${stageHTML}
+
+    <div class="wx-strip">
+      <div class="wx-col">
+        <div class="wx-t">🌅 Asubuhi</div>
+        <span class="wx-e">${r.morning.emoji}</span>
+        <div class="wx-d">${r.morning.desc}</div>
+        <span class="prob ${r.morning.prob}">${r.morning.label}</span>
+      </div>
+      <div class="wx-col">
+        <div class="wx-t">☀️ Mchana</div>
+        <span class="wx-e">${r.afternoon.emoji}</span>
+        <div class="wx-d">${r.afternoon.desc}</div>
+        <span class="prob ${r.afternoon.prob}">${r.afternoon.label}</span>
+      </div>
+      <div class="wx-col">
+        <div class="wx-t">🌙 Usiku</div>
+        <span class="wx-e">${r.night.emoji}</span>
+        <div class="wx-d">${r.night.desc}</div>
+        <span class="prob ${r.night.prob}">${r.night.label}</span>
+      </div>
+    </div>
+
+    <div class="temp-row">
+      <div class="tr">
+        <div class="tr-i">🌞</div>
+        <div class="tr-v ${r.temp_min_warn ? '' : ''}">${r.temp_max}</div>
+        <div class="tr-d">${r.temp_max_desc}</div>
+      </div>
+      <div class="tr">
+        <div class="tr-i">🌙</div>
+        <div class="tr-v ${r.temp_min_warn ? 'ice' : ''}">${r.temp_min}</div>
+        <div class="tr-d">${r.temp_min_desc}</div>
+      </div>
+    </div>
+
+    ${townsHTML}
+
+    <div class="advisory">
+      <div class="adv-lbl">This week's farm actions</div>
+      ${advHTML}
+    </div>
+
+    ${mktHTML}
+
+    <div class="card-foot">
+      <div class="cf-src">
+        📡 KMD 7-Day Forecast<br>
+        Issued ${forecast.issued_date}
+      </div>
+      <div class="cf-btns">
+        <button class="btn-dl" onclick="downloadCurrentCard()">⬇ Save</button>
+        <button class="btn-share" onclick="shareCurrentCard()">📲 Share</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:4px"></div>`;
+}
+
+// ── SHARE ─────────────────────────────────────────────────────────────
+function buildShareText() {
+  const r = forecast.regions[activeRegion];
+  const lines = [
+    `☕ KAHAWA ADVISORY — ${r.name.toUpperCase()}`,
+    `📅 ${forecast.period}`,
+    ``,
+    `${r.alert_text}`,
+    ``,
+    `🌅 Morning:   ${r.morning.desc}  (${r.morning.label})`,
+    `☀️ Afternoon: ${r.afternoon.desc}  (${r.afternoon.label})`,
+    `🌙 Night:     ${r.night.desc}  (${r.night.label})`,
+    ``,
+    `🌡️ High: ${r.temp_max}  |  Night low: ${r.temp_min}${r.temp_min_warn ? ' ❄️' : ''}`,
+    ``,
+    `✅ THIS WEEK'S ACTIONS:`,
+    ...(r.advisory || []).map(a => `  ${a.icon} ${a.text}`),
+    ``,
+    `📡 KMD · ${forecast.period}`,
+    `☕ Kahawa Advisory`,
+    `↗️ Share with fellow farmers!`,
+  ];
+  return lines.join('\n');
+}
+
+function shareCurrentCard() {
+  const text = buildShareText();
+  if (navigator.share) {
+    navigator.share({ text })
+      .catch(() => copyToClipboard(text));
+  } else {
+    copyToClipboard(text);
+  }
+}
+
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text)
+    .then(() => showToast('✅ Copied! Paste into WhatsApp'))
+    .catch(() => showToast('📋 Long-press to copy'));
+}
+
+// ── DOWNLOAD PNG ──────────────────────────────────────────────────────
+async function downloadCurrentCard() {
+  const btn = event.target.closest('button');
+  const origText = btn.innerHTML;
+  btn.innerHTML = '⏳';
+  btn.disabled = true;
+
+  const cardEl = document.getElementById('active-card');
+  try {
+    const canvas = await html2canvas(cardEl, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: null,
+      width: cardEl.offsetWidth,
+      logging: false,
+    });
+
+    // Try native share with image first (mobile)
+    if (navigator.share && navigator.canShare) {
+      canvas.toBlob(async (blob) => {
+        const file = new File([blob], `KahawaAdvisory-${activeRegion}.png`, { type:'image/png' });
+        if (navigator.canShare({ files:[file] })) {
+          await navigator.share({
+            files: [file],
+            text: buildShareText(),
+          }).catch(() => {});
+          btn.innerHTML = '✅';
+          setTimeout(() => { btn.innerHTML = origText; btn.disabled = false; }, 2000);
+          return;
+        }
+        triggerDownload(canvas, btn, origText);
+      }, 'image/png');
+    } else {
+      triggerDownload(canvas, btn, origText);
+    }
+  } catch(e) {
+    btn.innerHTML = origText;
+    btn.disabled = false;
+    showToast('Screenshot failed — try again');
+  }
+}
+
+function triggerDownload(canvas, btn, origText) {
+  const a = document.createElement('a');
+  a.download = `KahawaAdvisory-${activeRegion}-${Date.now()}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  showToast('✅ Image saved!');
+  btn.innerHTML = '✅';
+  setTimeout(() => { btn.innerHTML = origText; btn.disabled = false; }, 2000);
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ── DEMO DATA (fallback when forecast.json is not available) ──────────
+const DEMO_DATA = {
+  "period": "7–13 April 2026",
+  "issued_date": "6 April 2026",
+  "fetched_at": "2026-04-06T09:00:00Z",
+  "summary": "Rainfall continues across Highlands East and West of Rift Valley, Coast and NE Kenya. Cold nights in Central highlands.",
+  "regions": {
+    "central": {
+      "name": "Central Kenya & Nairobi",
+      "counties": "Nyandarua · Laikipia · Nyeri · Kirinyaga · Murang'a · Kiambu · Meru · Embu · Tharaka-Nithi · Nairobi",
+      "alert_text": "❄️ COLD ALERT: Nyahururu 6°C overnight. Blossom window is open — check for buds and spray CBD fungicide today.",
+      "alert_type": "red",
+      "morning":   { "emoji": "🌥️", "desc": "Cloudy, light rain",        "prob": "pm", "label": "Likely" },
+      "afternoon": { "emoji": "🌦️", "desc": "Rain, few areas",           "prob": "pm", "label": "Likely" },
+      "night":     { "emoji": "🌧️", "desc": "Showers, few places",       "prob": "ph", "label": "Expected" },
+      "temp_max": "27°", "temp_max_desc": "High · Nairobi",
+      "temp_min": "6°",  "temp_min_desc": "❄️ Dangerously cold · Nyahururu",
+      "temp_min_warn": true,
+      "towns": [
+        {"name":"Nairobi",   "max":"27","min":"14","cold":false,"hot":false},
+        {"name":"Nyeri",     "max":"26","min":"13","cold":false,"hot":false},
+        {"name":"Nyahururu", "max":"24","min":"6", "cold":true, "hot":false},
+        {"name":"Meru",      "max":"26","min":"12","cold":false,"hot":false},
+        {"name":"Embu",      "max":"27","min":"13","cold":false,"hot":false},
+        {"name":"Laikipia",  "max":"26","min":"10","cold":true, "hot":false},
+        {"name":"Thika",     "max":"29","min":"15","cold":false,"hot":false},
+        {"name":"Kangema",   "max":"26","min":"14","cold":false,"hot":false}
+      ],
+      "advisory": [
+        {"type":"opportunity","icon":"🌸","text":"Check for white buds today — Ruiru 11 and Batian should be showing blossom now."},
+        {"type":"danger",     "icon":"🦠","text":"Spray CBD fungicide (Champion/Coppercot) TODAY — wet + cold = rapid CBD spread."},
+        {"type":"danger",     "icon":"❄️","text":"Nyahururu / Laikipia / Nyandarua: cover nursery seedlings tonight — 6°C can kill young plants."},
+        {"type":"caution",    "icon":"✂️","text":"STOP pruning — wait until flowering is complete before removing any wood."},
+        {"type":"do",         "icon":"🌿","text":"Weed 50cm around each tree before flowers open — weeds compete for nutrients."}
+      ],
+      "market_note": "A strong blossom this week = <strong>KES 2,700–6,000 extra income</strong> per 0.5 acre at fly crop harvest.",
+      "show_coffee_stage": true
+    },
+    "western": {
+      "name": "Western Kenya & Lake Region",
+      "counties": "Kakamega · Kisumu · Kericho · Bomet · Nakuru · Narok · Kisii · Trans-Nzoia · Baringo · Uasin-Gishu · Nandi · Bungoma · Vihiga · Siaya · Busia · Homabay · Migori · West Pokot",
+      "alert_text": "⛈️ Thunderstorms afternoon and night. Kisumu recorded 109mm last week. Long Rains are here — PLANT THIS WEEK.",
+      "alert_type": "gold",
+      "morning":   { "emoji": "🌦️", "desc": "Rain, few places",          "prob": "pm", "label": "Likely" },
+      "afternoon": { "emoji": "⛈️", "desc": "Thunderstorms, few places", "prob": "ph", "label": "Expected" },
+      "night":     { "emoji": "🌧️", "desc": "Showers, few places",       "prob": "ph", "label": "Expected" },
+      "temp_max": "32°", "temp_max_desc": "High · Kakamega",
+      "temp_min": "10°", "temp_min_desc": "Cold overnight · Kericho",
+      "temp_min_warn": false,
+      "towns": [
+        {"name":"Kisumu",   "max":"30","min":"18","cold":false,"hot":false},
+        {"name":"Kakamega", "max":"32","min":"15","cold":false,"hot":false},
+        {"name":"Kericho",  "max":"26","min":"10","cold":true, "hot":false},
+        {"name":"Narok",    "max":"26","min":"11","cold":true, "hot":false},
+        {"name":"Nakuru",   "max":"27","min":"12","cold":false,"hot":false},
+        {"name":"Eldoret",  "max":"25","min":"11","cold":true, "hot":false},
+        {"name":"Kitale",   "max":"28","min":"13","cold":false,"hot":false},
+        {"name":"Kisii",    "max":"28","min":"15","cold":false,"hot":false}
+      ],
+      "advisory": [
+        {"type":"do",      "icon":"🌽","text":"PLANT THIS WEEK — H614D or PHB30G19. Soil moisture is ideal right now."},
+        {"type":"danger",  "icon":"⚡","text":"Thunderstorms daily in the afternoon — move livestock inside before 1pm."},
+        {"type":"caution", "icon":"🌾","text":"Harvest in the morning only — afternoon rain damages crops left outside."},
+        {"type":"do",      "icon":"🍃","text":"Tea: pluck every 7–10 days. Flush is growing fast — don't let leaves over-mature."}
+      ],
+      "market_note": "Planting this week vs 3 weeks late = <strong>30–40% yield difference.</strong> Every day of delay costs sunlight and rain.",
+      "show_coffee_stage": false
+    },
+    "eastern": {
+      "name": "Eastern & South East Kenya",
+      "counties": "Machakos · Kitui · Makueni · Kajiado · Taita-Taveta · Tana River (ndani)",
+      "alert_text": "☀️ Mostly dry week — light rain only. Good conditions to harvest mango. Do not plant seeds yet.",
+      "alert_type": "sky",
+      "morning":   { "emoji": "🌤️", "desc": "Sunny, possible light rain", "prob": "pm", "label": "Likely" },
+      "afternoon": { "emoji": "⛅",  "desc": "Sunny, chance of showers",   "prob": "pm", "label": "Likely" },
+      "night":     { "emoji": "🌙",  "desc": "Partly cloudy, dry",         "prob": "pc", "label": "Unlikely" },
+      "temp_max": "31°", "temp_max_desc": "High · Voi 34°C",
+      "temp_min": "15°", "temp_min_desc": "Mild overnight",
+      "temp_min_warn": false,
+      "towns": [
+        {"name":"Machakos","max":"26","min":"15","cold":false,"hot":false},
+        {"name":"Kitui",   "max":"29","min":"18","cold":false,"hot":false},
+        {"name":"Makindu", "max":"30","min":"17","cold":false,"hot":false},
+        {"name":"Voi",     "max":"34","min":"20","cold":false,"hot":true }
+      ],
+      "advisory": [
+        {"type":"do",      "icon":"🥭","text":"Harvest mango now — dry week. Harvest in the morning (6–10am) before 31°C heat."},
+        {"type":"caution", "icon":"💧","text":"DO NOT plant maize yet — wait for 3 consecutive days of rain first."},
+        {"type":"do",      "icon":"🌱","text":"Prepare drought-tolerant seed: SEEDCO SC403, K-DT — handles unreliable rainfall."},
+        {"type":"caution", "icon":"🌊","text":"Clear drainage channels now — before the heavy rains arrive."}
+      ],
+      "market_note": "",
+      "show_coffee_stage": false
+    },
+    "coast": {
+      "name": "Coast",
+      "counties": "Mombasa · Kilifi · Lamu · Kwale · Tana Delta",
+      "alert_text": "🌴 Showers morning, afternoon AND night (few places). Hot 33–34°C + high humidity. Dry cashew thoroughly before storing.",
+      "alert_type": "green",
+      "morning":   { "emoji": "🌧️", "desc": "Showers, few places",  "prob": "pm", "label": "Likely" },
+      "afternoon": { "emoji": "🌦️", "desc": "Showers, few places",  "prob": "pm", "label": "Likely" },
+      "night":     { "emoji": "🌧️", "desc": "Showers, few places",  "prob": "pm", "label": "Likely" },
+      "temp_max": "33°", "temp_max_desc": "Hot + humid · Mombasa",
+      "temp_min": "24°", "temp_min_desc": "Warm night",
+      "temp_min_warn": false,
+      "towns": [
+        {"name":"Mombasa","max":"33","min":"24","cold":false,"hot":true},
+        {"name":"Malindi","max":"32","min":"24","cold":false,"hot":true},
+        {"name":"Lamu",   "max":"34","min":"24","cold":false,"hot":true},
+        {"name":"Mtwapa", "max":"33","min":"24","cold":false,"hot":true}
+      ],
+      "advisory": [
+        {"type":"do",      "icon":"🥜","text":"Harvest cashew in the MORNING (6–9am) — dry well before storing to protect value."},
+        {"type":"caution", "icon":"🥥","text":"High humidity = Coconut Bud Rot risk — inspect the base of new fronds daily."},
+        {"type":"caution", "icon":"🌡️","text":"33°C + humidity — avoid heavy outdoor work between 10am and 4pm."},
+        {"type":"info",    "icon":"🌧️","text":"Long Rains are here — prepare land for cassava, coastal maize, cowpeas."}
+      ],
+      "market_note": "",
+      "show_coffee_stage": false
+    },
+    "northeast": {
+      "name": "North Eastern Kenya",
+      "counties": "Marsabit · Mandera · Wajir · Garissa · Isiolo",
+      "alert_text": "🔥 Dangerous heat: Mandera 38°C, Garissa 37°C. Rain fell in the first half of the week (7–10 Apr) — now drier.",
+      "alert_type": "red",
+      "morning":   { "emoji": "🌤️", "desc": "Sunny — rain has passed",  "prob": "pc", "label": "Unlikely" },
+      "afternoon": { "emoji": "☀️", "desc": "Hot and dry",              "prob": "pc", "label": "Dry"       },
+      "night":     { "emoji": "🌙", "desc": "Partly cloudy, dry",       "prob": "pc", "label": "Dry"        },
+      "temp_max": "38°", "temp_max_desc": "⚠️ Dangerous heat · Mandera",
+      "temp_min": "23°", "temp_min_desc": "Warm night · Wajir",
+      "temp_min_warn": false,
+      "towns": [
+        {"name":"Mandera", "max":"38","min":"24","cold":false,"hot":true},
+        {"name":"Garissa", "max":"37","min":"24","cold":false,"hot":true},
+        {"name":"Wajir",   "max":"36","min":"23","cold":false,"hot":true},
+        {"name":"Marsabit","max":"24","min":"16","cold":false,"hot":false}
+      ],
+      "advisory": [
+        {"type":"danger",  "icon":"🔥","text":"38°C in Mandera — children and elderly must stay indoors 10am–4pm. Drink 3–4 litres of water per person per day."},
+        {"type":"danger",  "icon":"🐐","text":"Livestock need water 3 times per day. Move them to shade from 10am–4pm — watch for heat stress signs."},
+        {"type":"do",      "icon":"💧","text":"Rain fell earlier this week — move herds toward those areas now. Pasture responds within 5–7 days."},
+        {"type":"info",    "icon":"🌿","text":"Marsabit (24°C) — conditions much better here. Check your crops."}
+      ],
+      "market_note": "",
+      "show_coffee_stage": false
+    },
+    "northwest": {
+      "name": "North Western Kenya",
+      "counties": "Turkana · Samburu",
+      "alert_text": "☀️ Mostly sunny and dry. Lodwar 37°C. Light rain possible in northern Turkana only. Protect your livestock.",
+      "alert_type": "red",
+      "morning":   { "emoji": "☀️", "desc": "Sunny — N. Turkana only", "prob": "pc", "label": "Unlikely" },
+      "afternoon": { "emoji": "☀️", "desc": "Hot and dry all day",     "prob": "pc", "label": "Dry"       },
+      "night":     { "emoji": "🌙", "desc": "Partly cloudy, dry",      "prob": "pc", "label": "Dry"        },
+      "temp_max": "37°", "temp_max_desc": "⚠️ Dangerous heat · Lodwar",
+      "temp_min": "22°", "temp_min_desc": "Warm night · Lodwar",
+      "temp_min_warn": false,
+      "towns": [
+        {"name":"Lodwar",  "max":"37","min":"22","cold":false,"hot":true},
+        {"name":"Samburu", "max":"28","min":"14","cold":false,"hot":false}
+      ],
+      "advisory": [
+        {"type":"danger",  "icon":"🔥","text":"Lodwar 37°C — outdoor work is dangerous from 10am–4pm. Rest in shade."},
+        {"type":"danger",  "icon":"🐪","text":"Camels, cattle, goats: water 3 times per day + shade during the hottest hours."},
+        {"type":"do",      "icon":"💧","text":"Collect every drop of rain in northern Turkana — tanks, pools, channels."},
+        {"type":"info",    "icon":"🗺️","text":"Move herds toward areas that received rain earlier this week — pasture responds within 5–7 days."}
+      ],
+      "market_note": "",
+      "show_coffee_stage": false
+    }
+  },
+  "town_temps": [
+    {"name":"Nairobi",   "max":"27","min":"14","cold":false,"hot":false},
+    {"name":"Kisumu",    "max":"30","min":"18","cold":false,"hot":false},
+    {"name":"Mombasa",   "max":"33","min":"24","cold":false,"hot":true },
+    {"name":"Mandera",   "max":"38","min":"24","cold":false,"hot":true },
+    {"name":"Nyahururu", "max":"24","min":"6", "cold":true, "hot":false},
+    {"name":"Eldoret",   "max":"25","min":"11","cold":true, "hot":false},
+    {"name":"Nakuru",    "max":"27","min":"12","cold":false,"hot":false},
+    {"name":"Meru",      "max":"26","min":"12","cold":false,"hot":false}
+  ]
+};
+
+// ── START ─────────────────────────────────────────────────────────────
+loadForecast();
+</script>
+</body>
+</html>
