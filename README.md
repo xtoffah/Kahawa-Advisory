@@ -2,7 +2,7 @@
 
 A self-updating coffee weather desk for smallholder farmers, extension officers, cooperative officials and agronomists in Kenya who have no weather station nearby. A research pilot extending a master's thesis in Technology and Public Policy at Politecnico di Torino.
 
-**Live site:** https://xtoffah.github.io/kahawa-advisory/
+**Live site:** https://xtoffah.github.io/Kahawa-Advisory/
 
 ## What it shows
 

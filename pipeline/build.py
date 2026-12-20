@@ -30,7 +30,7 @@ ARCHIVE = DATA / "archive" / "forecasts.json"
 SCORES = DATA / "scores.json"
 
 EAT = timezone(timedelta(hours=3))
-UA = "KahawaAdvisoryPilot/1.0 (+https://github.com/xtoffah/kahawa-advisory)"
+UA = "KahawaAdvisoryPilot/1.0 (+https://github.com/xtoffah/Kahawa-Advisory)"
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
