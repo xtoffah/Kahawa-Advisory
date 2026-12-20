@@ -1,5 +1,5 @@
 /* Offline support: the page shell is cached; data is fetched fresh and cached as a fallback. */
-const SHELL = "kahawa-shell-v2";
+const SHELL = "kahawa-shell-v3";
 const DATA = "kahawa-data-v1";
 const FILES = ["./", "index.html", "methods.html", "style.css", "app.js", "icon.svg", "manifest.webmanifest"];
 

@@ -240,7 +240,7 @@
     const hs = state.loc.hourly || [];
     if (!hs.length) { $("#chart48").innerHTML = '<p class="none">No hourly data.</p>'; return; }
     const W = 480, H = 130, L = 26, R = 6, T = 8, B = 22, cw = (W - L - R) / hs.length;
-    const max = Math.max(4, ...hs.map((x) => x.mm || 0));
+    const max = Math.max(2, ...hs.map((x) => x.mm || 0));
     const top = Math.ceil(max);
     const y = (v) => T + (H - T - B) * (1 - v / top);
     let night = "", bars = "", ticks = "";
@@ -265,7 +265,10 @@
     const ds = state.loc.days;
     const lo = Math.min(...ds.map((d) => d.tmin)), hi = Math.max(...ds.map((d) => d.tmax)), span = Math.max(1, hi - lo);
     $("#week").innerHTML = ds.map((d, i) => {
-      const fs = state.ageH > HIDE_H ? [] : d.flags.filter(showFlag);
+      const hNow = nowEATHour();
+      const fs = state.ageH > HIDE_H ? [] : d.flags.filter(showFlag)
+        .map((f) => (i === 0 && f.from_h != null && f.from_h <= hNow ? { ...f, from_h: hNow + 1 } : f))
+        .filter((f) => !(f.to_h != null && f.to_h - f.from_h < 2));
       const left = ((d.tmin - lo) / span) * 100, width = ((d.tmax - d.tmin) / span) * 100;
       return `<li><div class="row">
         <div class="d"><b>${esc(dayName(d.date, i))}</b><span>${esc(dateShort(d.date))}</span></div>
