@@ -197,7 +197,12 @@
 
   function daySummary(d) {
     if (d.mm >= 21) return `Heavy rain likely, about ${mm(d.mm)} mm`;
-    if (d.rain_from != null && d.mm >= 1) return `Rain likely from ${hr(d.rain_from)}, about ${mm(d.mm)} mm`;
+    if (d.rain_from != null && d.mm >= 1) {
+      const isToday = d.date === state.loc.days[0].date;
+      return isToday && d.rain_from <= nowEATHour()
+        ? `Rain likely today, about ${mm(d.mm)} mm in all`
+        : `Rain likely from ${hr(d.rain_from)}, about ${mm(d.mm)} mm`;
+    }
     if ((d.prob ?? 0) >= 40 && d.mm >= 0.5) return `Some showers possible, about ${mm(d.mm)} mm`;
     return (d.prob ?? 0) < 20 ? "Dry" : "Mostly dry";
   }
