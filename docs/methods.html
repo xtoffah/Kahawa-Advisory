@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Methods · Kahawa Advisory</title>
+<meta name="description" content="How the Kahawa Advisory pilot works: data sources, the rules behind each work window, how forecasts are scored, and the limits of the method.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .doc h1{font-size:1.8rem;line-height:1.15;margin:8px 0 6px}
+  .doc h2{margin:28px 0 8px}
+  .doc p,.doc li{max-width:62ch}
+  .doc table{width:100%;border-collapse:collapse;font-size:.88rem;margin:8px 0}
+  .doc th,.doc td{text-align:left;vertical-align:top;padding:8px 6px;border-top:1px solid var(--line)}
+  .doc th{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .doc .lede{font-size:1.05rem;color:var(--muted)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.9rem}
+  .kv dt{color:var(--muted)} .kv dd{margin:0}
+  .ok{color:var(--leaf);font-weight:700} .no{color:var(--cherry);font-weight:700}
+  .tablewrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="./">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M21 7c5-4 12-3 14 0-3 5-9 6-14 0Z" fill="var(--leaf)"/><path d="M21 7c-1 3-1 6 0 9" stroke="var(--leaf)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="15" cy="24" r="9" fill="var(--cherry)"/><circle cx="25.5" cy="27.5" r="7.5" fill="var(--cherry)" opacity=".78"/></svg>
+      <span><span class="brand-name">Kahawa Advisory</span><span class="brand-sub">Methods, rules and sources</span></span>
+    </a>
+    <a class="btn" href="./">Back to forecast</a>
+  </div>
+</header>
+<main class="wrap doc">
+  <h1>How this pilot works</h1>
+  <p class="lede">Kahawa Advisory turns open weather data and official Kenya Meteorological Department notices into seven-day coffee weather for named places, with simple work windows. It updates itself every six hours. No person and no AI model edits what you see.</p>
+
+  <h2>Who it is for</h2>
+  <p>Smallholder coffee farmers, extension officers, cooperative officials and agronomists who have no weather station nearby. The forecast stands in for the station they lack, and is labelled as a model estimate, not a measurement.</p>
+
+  <h2>Live status</h2>
+  <dl id="status" class="kv"><dt>Status</dt><dd>Loading…</dd></dl>
+
+  <h2>Data sources</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>What</th><th>Source</th><th>How it is used</th></tr></thead>
+    <tbody>
+      <tr><td>Seven-day and hourly forecast for each place</td><td><a href="https://open-meteo.com/">Open-Meteo</a>, best-match model (the highest-resolution model available for the coordinates), CC BY 4.0</td><td>Fetched every six hours by coordinates, with the place's elevation so temperatures are adjusted for altitude</td></tr>
+      <tr><td>Official weather alerts</td><td>Kenya Meteorological Department <a href="https://meteo.go.ke/api/cap/rss.xml">alert feed</a> (Common Alerting Protocol)</td><td>Shown as issued, never reworded. An alert is shown while its expiry time is in the future</td></tr>
+      <tr><td>Weekly regional outlook</td><td>Kenya Meteorological Department <a href="https://meteo.go.ke/our-products/7-days-forecast/">seven-day forecast</a></td><td>The latest bulletin is linked by title and PDF; its text is not reinterpreted</td></tr>
+      <tr><td>Place names and coordinates</td><td>Open-Meteo geocoding (GeoNames)</td><td>Looked up once per place and kept only if the result lies in the named county. See <a href="data/locations.json">all places</a></td></tr>
+      <tr><td>Forecast scoring</td><td><a href="https://open-meteo.com/en/docs/historical-weather-api">ERA5 reanalysis</a> via Open-Meteo</td><td>Used to score past forecasts, about six days after the day in question</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Work-window rules</h2>
+  <p id="rules-status">Loading the rules in use…</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Window</th><th>Rule</th><th>Shown for</th><th>Basis</th></tr></thead>
+    <tbody id="rules"></tbody>
+  </table></div>
+  <p>The rules live in one public file, <a href="https://github.com/xtoffah/kahawa-advisory/blob/main/pipeline/rules.json">rules.json</a>, with a version date. Every change is recorded in the repository history. The same input always gives the same flags.</p>
+
+  <h2 id="accuracy">How forecasts are scored</h2>
+  <ol>
+    <li>Each day, the forecast for the next day at every place is saved to a public <a href="data/archive/forecasts.json">forecast archive</a>.</li>
+    <li>About six days later, once ERA5 reanalysis for that day is published, the saved forecast is compared with it.</li>
+    <li>A rain call is "right" when both say 1 mm or more, or both say less than 1 mm. Errors in rain amount and in daily high and low temperature are averaged over the last 30 days.</li>
+  </ol>
+  <p>ERA5 is itself a model-based estimate built from observations, not a station record, so the scores show agreement with the best available gridded record. Adding station data is the clearest next improvement. All scores are in <a href="data/scores.json">scores.json</a>.</p>
+
+  <h2>Safeguards</h2>
+  <ul>
+    <li>Every run checks the data for missing or impossible values. A place whose data fails keeps its last good forecast, and the page shows when that was.</li>
+    <li>The page shows how old the data is. After 12 hours it shows a warning. After 48 hours it hides all work windows.</li>
+    <li>There is no built-in sample data: if nothing can be loaded, the page says so.</li>
+    <li>The page keeps the last forecast for offline use after one visit.</li>
+  </ul>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>Model forecasts describe an area of a few kilometres, not one farm. Steep slopes and valleys can differ.</li>
+    <li>Work-window thresholds are provisional starting values. They are awaiting review by a coffee agronomist against Coffee Research Institute guidance.</li>
+    <li>Flags describe weather only. They do not recommend products, doses or timings for chemicals. Follow the official spray programme for your variety.</li>
+    <li>Crop stage is chosen by the user, because flowering and harvest dates vary by place and year.</li>
+  </ul>
+
+  <h2>About</h2>
+  <p>A research pilot by Christopher Ndung'u, extending his master's thesis in Technology and Public Policy at Politecnico di Torino. The code is open source at <a href="https://github.com/xtoffah/kahawa-advisory">github.com/xtoffah/kahawa-advisory</a>. The method is not specific to Kenya or coffee: it works for any coordinates, and many national weather services publish alerts in the same standard format.</p>
+  <p class="small">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; values are processed into daily summaries and flags. Official forecasts and alerts are the work of the Kenya Meteorological Department and are linked as issued.</p>
+</main>
+<footer class="foot"><div class="wrap"><p><a href="./">Back to the forecast</a></p></div></footer>
+<script>
+(async () => {
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const when = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day:"numeric", month:"short", year:"numeric", hour:"numeric", minute:"2-digit", timeZone:"Africa/Nairobi" }) + " EAT" : "–";
+  const stages = { flowering:"flowering", berries:"berries growing", harvest:"harvesting", post:"after harvest" };
+  try {
+    const ix = await (await fetch("data/index.json", { cache: "no-cache" })).json();
+    const s = ix.status || {};
+    const ok = (x) => x && x.ok ? '<span class="ok">working</span>' : `<span class="no">failed</span>${x && x.error ? " (" + esc(x.error) + ")" : ""}`;
+    document.getElementById("status").innerHTML = `
+      <dt>Last forecast update</dt><dd>${when(ix.generated_at)}</dd>
+      <dt>Last run</dt><dd>${when(ix.run_at)}</dd>
+      <dt>Places</dt><dd>${ix.locations.length} live${(s.locations_failed||[]).length ? `, ${s.locations_failed.length} kept from an earlier run` : ""}${(s.geocode_skipped||[]).length ? `; not placed: ${esc(s.geocode_skipped.join(", "))}` : ""}</dd>
+      <dt>Forecast source</dt><dd>${ok(s.forecast)}</dd>
+      <dt>KMD alerts</dt><dd>${ok(s.alerts)}</dd>
+      <dt>KMD bulletin</dt><dd>${ok(s.bulletin)}</dd>
+      <dt>Scoring</dt><dd>${ok(s.scoring)}${ix.accuracy_all && ix.accuracy_all.n ? ` · ${ix.accuracy_all.n} place-days scored, ${ix.accuracy_all.rain_call_pct}% of rain calls right` : " · no days scored yet"}</dd>`;
+    document.getElementById("rules-status").textContent = `Rules version ${ix.rules.version}. ${ix.rules.status}`;
+    document.getElementById("rules").innerHTML = ix.rules.rules.map((r) => `<tr><td><strong>${esc(r.label)}</strong></td><td>${esc(r.rule)}</td><td>${r.stages.map((k) => stages[k]).join(", ")}</td><td>${esc(r.basis)}</td></tr>`).join("");
+  } catch {
+    document.getElementById("status").innerHTML = "<dt>Status</dt><dd>Could not load status.</dd>";
+    document.getElementById("rules-status").innerHTML = 'Rules could not be loaded here; see <a href="https://github.com/xtoffah/kahawa-advisory/blob/main/pipeline/rules.json">rules.json</a>.';
+  }
+})();
+</script>
+</body>
+</html>

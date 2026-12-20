@@ -1,0 +1,87 @@
+{
+  "version": "2026-12-20",
+  "status": "Provisional. Thresholds are starting values set for the pilot and are awaiting review by a coffee agronomist. Flags describe the weather; they do not prescribe products or doses.",
+  "daylight_hours": [7, 17],
+  "rules": [
+    {
+      "id": "heavy_rain",
+      "label": "Heavy rain",
+      "kind": "caution",
+      "stages": ["flowering", "berries", "harvest", "post"],
+      "params": {"min_mm": 21},
+      "rule": "Day total of 21 mm or more.",
+      "text": "Heavy rain expected ({mm} mm). Hold off spraying and top-dressing; check drainage on slopes.",
+      "basis": "Kenya Meteorological Department defines heavy rain as 21 to 50 mm in 24 hours (bulletin glossary)."
+    },
+    {
+      "id": "spray_window",
+      "label": "Spray window",
+      "kind": "good",
+      "stages": ["flowering", "berries", "post"],
+      "params": {"min_hours": 3, "max_wind_kmh": 15, "max_prob": 30, "max_mm": 0.1},
+      "rule": "At least 3 hours in a row between 7am and 5pm with no rain, rain chance under 30% and wind under 15 km/h.",
+      "text": "Dry and calm enough to spray, {from}–{to}.",
+      "basis": "Provisional pilot threshold, awaiting agronomist review."
+    },
+    {
+      "id": "drying_day",
+      "label": "Drying day",
+      "kind": "good",
+      "stages": ["harvest"],
+      "params": {"max_mm": 0.1, "max_rh": 75},
+      "rule": "No rain between 7am and 5pm and average daytime humidity under 75%.",
+      "text": "Good day to dry parchment on raised tables.",
+      "basis": "Provisional pilot threshold, awaiting agronomist review."
+    },
+    {
+      "id": "picking_day",
+      "label": "Picking day",
+      "kind": "good",
+      "stages": ["harvest"],
+      "params": {"max_mm": 2},
+      "rule": "Less than 2 mm of rain between 7am and 5pm.",
+      "text": "Mostly dry for picking.",
+      "basis": "Provisional pilot threshold, awaiting agronomist review."
+    },
+    {
+      "id": "fertiliser_window",
+      "label": "Fertiliser window",
+      "kind": "good",
+      "stages": ["berries", "post"],
+      "params": {"min_prev3_mm": 10, "max_next3_day_mm": 20},
+      "rule": "At least 10 mm over the three days before, and no day above 20 mm over this day and the next two.",
+      "text": "Soil is moist and no heavy rain is due: suitable for top-dressing.",
+      "basis": "Provisional pilot threshold, awaiting agronomist review."
+    },
+    {
+      "id": "cold_night",
+      "label": "Cold night",
+      "kind": "caution",
+      "stages": ["flowering", "berries", "harvest", "post"],
+      "params": {"max_tmin": 8},
+      "rule": "Night minimum of 8°C or lower.",
+      "text": "Cold night ({tmin}°C): cover nursery seedlings.",
+      "basis": "Provisional pilot threshold, awaiting agronomist review."
+    },
+    {
+      "id": "flowering_rain",
+      "label": "Flowering rain",
+      "kind": "watch",
+      "stages": ["flowering", "post"],
+      "params": {"min_mm": 10, "dry_days": 14, "max_dry_total_mm": 5},
+      "rule": "10 mm or more in a day after 14 days with less than 5 mm in total.",
+      "text": "Rain after a dry spell: watch trees for flowering over the next two weeks.",
+      "basis": "Coffee in Kenya flowers after rain that ends a dry period; the thresholds are provisional."
+    },
+    {
+      "id": "disease_weather",
+      "label": "Disease weather",
+      "kind": "caution",
+      "stages": ["flowering", "berries"],
+      "params": {"days": 3, "min_mm": 2, "max_tmean": 20},
+      "rule": "Third wet, cool day in a row: at least 2 mm of rain and a daily mean of 20°C or less.",
+      "text": "Wet, cool spell favours coffee berry disease on SL28, SL34 and K7. Follow the official spray programme.",
+      "basis": "Coffee berry disease spreads in wet weather; Ruiru 11 and Batian were bred to resist it. Thresholds are provisional."
+    }
+  ]
+}

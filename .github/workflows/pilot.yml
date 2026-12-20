@@ -1,0 +1,71 @@
+name: Kahawa pilot
+
+# Every six hours: fetch forecasts, KMD alerts and the KMD bulletin, apply the rules,
+# score past forecasts, commit the data, and publish the site to GitHub Pages.
+on:
+  schedule:
+    - cron: "17 */6 * * *"      # 03:17, 09:17, 15:17, 21:17 East Africa Time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["docs/**", "pipeline/**", ".github/workflows/pilot.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: kahawa-pilot
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HEARTBEAT_URL: ${{ secrets.HEARTBEAT_URL }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build data
+        id: build
+        continue-on-error: true
+        run: python pipeline/build.py
+
+      - name: Commit data
+        run: |
+          git config user.name "kahawa-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if ! git diff --cached --quiet; then
+            git commit -m "data: update $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase origin main
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      # Optional: set a HEARTBEAT_URL secret (for example a free healthchecks.io check)
+      # to get an email when a scheduled run is missed.
+      - name: Heartbeat
+        if: steps.build.outcome == 'success' && env.HEARTBEAT_URL != ''
+        run: curl -fsS -m 10 --retry 3 "$HEARTBEAT_URL" > /dev/null
+
+      # A failed build still publishes the last good data, then marks the run failed
+      # so GitHub emails the repository owner.
+      - name: Report build failure
+        if: steps.build.outcome != 'success'
+        run: exit 1
