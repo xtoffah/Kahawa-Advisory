@@ -30,6 +30,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -44,12 +46,18 @@ jobs:
         run: |
           git config user.name "kahawa-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data
-          if ! git diff --cached --quiet; then
-            git commit -m "data: update $(date -u +%Y-%m-%dT%H:%MZ)"
-            git pull --rebase origin main
-            git push
-          fi
+          # Always build on the newest main: keep this run's data, take everything else from main.
+          tmp=$(mktemp -d) && cp -r docs/data "$tmp/"
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            rm -rf docs/data && cp -r "$tmp/data" docs/data
+            git add -A docs/data
+            git diff --cached --quiet && break
+            git commit -q -m "data: update $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q origin HEAD:main && break
+            sleep 5
+          done
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
