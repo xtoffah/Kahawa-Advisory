@@ -62,7 +62,21 @@
     return r.json();
   }
 
+  function initHowto() {
+    const root = document.documentElement;
+    const close = $("#howto-close"), show = $("#howto-show");
+    const sync = () => show.setAttribute("aria-expanded", String(!root.classList.contains("howto-closed")));
+    close.addEventListener("click", () => {
+      root.classList.add("howto-closed"); store.set("kahawa.howto", "closed"); sync(); show.focus();
+    });
+    show.addEventListener("click", () => {
+      root.classList.remove("howto-closed"); store.set("kahawa.howto", "open"); sync(); $("#howto-h").focus();
+    });
+    sync();
+  }
+
   async function init() {
+    initHowto();
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
     try {
       state.index = await getJSON("data/index.json");

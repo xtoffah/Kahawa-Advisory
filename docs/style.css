@@ -148,6 +148,23 @@ select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--
 }
 
 /* weekly notice-board sheet */
+/* how to use */
+.howto-open{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--leaf);border-radius:0 var(--r) var(--r) 0;padding:12px 14px}
+.howto-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.howto-head h2{font-size:1.05rem;outline:none}
+.howto-head .btn{min-height:36px;padding:6px 14px}
+.howto-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.howto-steps li{display:flex;gap:10px;font-size:.92rem;line-height:1.4}
+.howto-steps .num{flex:none;width:22px;height:22px;border-radius:50%;background:var(--leaf);color:var(--card);font-size:.75rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+.sw{display:inline-block;padding:0 6px;border-radius:4px;font-size:.85rem;font-weight:600}
+.sw.good{background:var(--good-bg);color:var(--leaf)} .sw.caution{background:var(--caution-bg);color:var(--amber)} .sw.watch{background:var(--watch-bg);color:var(--sky)}
+.howto-foot{margin:10px 0 0;font-size:.8rem;color:var(--muted)}
+.howto-link{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--sky);background:none;border:0;padding:8px 2px;min-height:40px;cursor:pointer}
+.howto-link svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.howto-link:focus-visible,.howto-head .btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.howto-closed .howto-open{display:none}
+html:not(.howto-closed) .howto-link{display:none}
+
 @media print{
   @page{margin:12mm}
   body{background:#fff;color:#000;font-size:11pt}
