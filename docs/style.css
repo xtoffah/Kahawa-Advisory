@@ -1,6 +1,6 @@
 :root{
   --bg:#f5f0e6; --card:#fffdf8; --ink:#1d1813; --muted:#6b6054; --line:#e6dccd; --soft:#efe7da;
-  --cherry:#9e2f22; --leaf:#2c6a3f; --sky:#2a5d8f; --amber:#9a5b08; --rain:#3a78bd;
+  --cherry:#9e2f22; --leaf:#2c6a3f; --sky:#2a5d8f; --amber:#8a5107; --rain:#2f69a8;
   --good-bg:#e8f1e7; --caution-bg:#fbefdc; --watch-bg:#e6eef7; --alert-bg:#f9e5e0;
   --display:"Fraunces", Georgia, "Times New Roman", serif;
   --sans:system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
@@ -79,7 +79,7 @@ select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--
 /* stage chips */
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font:inherit;font-size:.85rem;font-weight:600;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:40px}
-.chip[aria-checked="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--card)}
+.chip[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--card)}
 
 /* today */
 .today .day-label{font-size:.78rem;color:var(--muted);margin:0 0 2px}
@@ -90,7 +90,7 @@ select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--
 .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 .fact{background:var(--bg);border-radius:10px;padding:8px 6px;text-align:center}
 .fact b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}
-.fact span{font-size:.7rem;color:var(--muted)}
+.fact span{display:block;font-size:.75rem;line-height:1.25;color:var(--muted)}
 .flags{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .flag{border-radius:10px;padding:10px 12px;font-size:.92rem;border-left:4px solid}
 .flag.good{background:var(--good-bg);border-color:var(--leaf)}
@@ -98,13 +98,13 @@ select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--
 .flag.watch{background:var(--watch-bg);border-color:var(--sky)}
 .flag .lbl{font-weight:700;margin-right:4px}
 .flag details{margin-top:4px;font-size:.8rem;color:var(--muted)}
-.flag summary{cursor:pointer;width:max-content}
+.flag summary{cursor:pointer;width:max-content;min-height:32px;display:flex;align-items:center;padding-right:8px}
 .flag details p{margin:4px 0 0}
 .none{color:var(--muted);font-size:.9rem;margin:0}
 
 /* 48h chart */
 .chart48 svg{display:block;width:100%;height:auto}
-.chart48 .axis{fill:var(--muted);font-size:10px;font-family:var(--sans)}
+.chart48 .axis{fill:var(--muted);font-size:12px;font-family:var(--sans)}
 .chart48 .night{fill:var(--soft)}
 .chart48 .bar{fill:var(--rain)}
 .chart48 .base{stroke:var(--line)}
@@ -115,15 +115,15 @@ select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--
 .week li:first-child{border-top:0;padding-top:2px}
 .row{display:grid;grid-template-columns:64px 30px 1fr 1.25fr;align-items:center;gap:8px}
 .row .d b{display:block;font-size:.95rem}
-.row .d span{font-size:.72rem;color:var(--muted)}
+.row .d span{font-size:.75rem;color:var(--muted)}
 .row .wx{width:28px;height:28px}
 .rain b{font-variant-numeric:tabular-nums;color:var(--rain)}
-.rain span{font-size:.75rem;color:var(--muted);margin-left:4px}
+.rain span{display:block;font-size:.75rem;line-height:1.2;color:var(--muted)}
 .temps{display:flex;align-items:center;gap:6px;font-size:.8rem;font-variant-numeric:tabular-nums}
 .tbar{position:relative;flex:1;height:6px;border-radius:3px;background:var(--soft)}
 .tbar i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--sky),var(--amber))}
 .pills{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0 102px}
-.pill{font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid transparent}
+.pill{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid transparent}
 .pill.good{background:var(--good-bg);color:var(--leaf)}
 .pill.caution{background:var(--caution-bg);color:var(--amber)}
 .pill.watch{background:var(--watch-bg);color:var(--sky)}
@@ -148,6 +148,17 @@ select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--
 }
 
 /* weekly notice-board sheet */
+/* states, sources, recovery */
+.banner.info{background:var(--watch-bg);border-color:color-mix(in srgb,var(--sky) 40%,transparent)}
+.banner .retry{margin-top:8px;display:flex}
+.btn.retry{margin-top:10px}
+.loading{color:var(--muted);font-size:.9rem;margin:0}
+.source{font-size:.75rem;line-height:1.45;color:var(--muted);margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
+.fail-h{font-size:1.15rem;margin:0 0 6px}
+h1.brand-name{margin:0}
+body[data-state="nodata"] .data,body[data-state="nodata"] .place,body[data-state="nodata"] #notices{display:none}
+body[data-state="noplace"] .data:not(#today):not(.stage),body[data-state="noplace"] .place .actions{display:none}
+
 /* how to use */
 .howto-open{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--leaf);border-radius:0 var(--r) var(--r) 0;padding:12px 14px}
 .howto-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}

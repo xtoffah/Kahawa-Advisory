@@ -22,12 +22,14 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hr = (h) => (h === 0 || h === 24 ? "12am" : h === 12 ? "12pm" : h < 12 ? `${h}am` : `${h - 12}pm`);
   const parseDay = (s) => new Date(s + "T12:00:00+03:00");
-  const dayName = (s, i) => (i === 0 ? "Today" : i === 1 ? "Tomorrow" : parseDay(s).toLocaleDateString("en-GB", { weekday: "short", timeZone: "Africa/Nairobi" }));
   const dateShort = (s) => parseDay(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Nairobi" });
   const dateLong = (s) => parseDay(s).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Nairobi" });
   const when = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Africa/Nairobi" });
   const num = (x, d = 0) => (x == null ? "–" : Number(x).toFixed(d));
   const mm = (x) => (x == null ? "–" : x < 0.5 ? "0" : x < 10 ? Number(x).toFixed(1) : Math.round(x));
+  const todayEAT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  // Chance of rain in plain words (Open-Meteo daily maximum hourly probability).
+  const likely = (p) => (p == null ? "chance unknown" : p >= 80 ? "very likely" : p >= 60 ? "likely" : p >= 30 ? "may rain" : p >= 10 ? "unlikely" : "very unlikely");
   const nowEATHour = () => Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Nairobi" }));
 
   function flagText(f) {
@@ -59,6 +61,11 @@
   async function getJSON(url) {
     const r = await fetch(url, { cache: "no-cache" });
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    // Save a copy for offline use. The service worker does this too, but not for requests made before it takes control (first visit).
+    if ("caches" in window) {
+      const copy = r.clone();
+      caches.open("kahawa-data-v1").then((c) => c.put(new URL(url, location.href).href, copy)).catch(() => {});
+    }
     return r.json();
   }
 
@@ -82,12 +89,18 @@
       state.index = await getJSON("data/index.json");
     } catch (e) {
       setFresh("bad", "No data");
-      banner("bad", "Forecast data could not be loaded. If you are offline, open this page once while connected so it can be saved for offline use.");
+      document.body.dataset.state = "nodata";
+      banner("bad", `<strong>No forecast to show.</strong> ${navigator.onLine === false
+        ? "You are offline and this phone has no saved forecast yet. Connect once and the latest forecast will be saved for offline use."
+        : "The forecast could not be downloaded. The connection may be weak."}
+        <button type="button" class="btn retry" onclick="location.reload()">Try again</button>`);
       return;
     }
+    document.body.dataset.state = "ready";
     state.rules = Object.fromEntries((state.index.rules?.rules || []).map((r) => [r.id, r]));
     const ageMs = Date.now() - new Date(state.index.generated_at).getTime();
     state.ageH = ageMs / 36e5;
+    state.generatedAt = state.index.generated_at;
     renderFreshness();
     buildPickers();
     renderStages();
@@ -109,18 +122,30 @@
   /* ---------- freshness ---------- */
   function setFresh(cls, text) { const el = $("#fresh"); el.className = "fresh " + cls; $("#fresh-text").textContent = text; }
   function ago(h) { return h < 1 ? "just now" : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`; }
+  // Age is taken from the older of the summary file and the place file, so a saved (offline) copy is never shown as newer than it is.
+  function updateAge() {
+    const times = [state.index.generated_at, state.loc?.generated_at].filter(Boolean).map((t) => new Date(t).getTime());
+    const oldest = Math.min(...times);
+    state.generatedAt = new Date(oldest).toISOString();
+    state.ageH = (Date.now() - oldest) / 36e5;
+  }
   function renderFreshness() {
-    const h = state.ageH;
-    const offline = navigator.onLine === false ? " · offline" : "";
-    if (h <= WARN_H) setFresh("ok", `Updated ${ago(h)}${offline}`);
-    else if (h <= HIDE_H) {
-      setFresh("warn", `Updated ${ago(h)}${offline}`);
-      banner("warn", `This forecast was last updated ${ago(h)} (${when(state.index.generated_at)}). It normally updates every six hours. Treat it with care.`);
+    const h = state.ageH, at = when(state.generatedAt);
+    const offline = navigator.onLine === false;
+    const lead = offline ? "Offline · " : "Updated ";
+    hideBanner();
+    if (h <= WARN_H) {
+      setFresh("ok", `${lead}${ago(h)}`);
+      if (offline) banner("info", `You are offline. Showing the forecast saved on this phone, updated ${at}.`);
+    } else if (h <= HIDE_H) {
+      setFresh("warn", `${lead}${ago(h)}`);
+      banner("warn", `${offline ? "You are offline. " : ""}This forecast was last updated ${ago(h)} (${at}). It normally updates every six hours. Treat it with care.`);
     } else {
-      setFresh("bad", `Out of date${offline}`);
-      banner("bad", `This forecast is out of date: last updated ${when(state.index.generated_at)}. Work windows are hidden until fresh data arrives. Check <a href="https://meteo.go.ke/">meteo.go.ke</a> for the official forecast.`);
+      setFresh("bad", offline ? "Offline · out of date" : "Out of date");
+      banner("bad", `This forecast is out of date: last updated ${at}. Work windows are hidden until fresh data arrives. Check <a href="https://meteo.go.ke/">meteo.go.ke</a> for the official forecast.`);
     }
   }
+  function hideBanner() { const b = $("#banner"); b.hidden = true; b.innerHTML = ""; }
   function banner(cls, html) { const b = $("#banner"); b.className = "banner " + cls; b.innerHTML = html; b.hidden = false; }
 
   /* ---------- pickers ---------- */
@@ -143,25 +168,38 @@
     if (!meta) return;
     $("#county").value = meta.county;
     fillPlaces(meta.county, id);
-    store.set("loc", id);
     const url = new URL(location.href); url.searchParams.set("loc", id); history.replaceState(null, "", url);
+    let loc;
     try {
-      state.loc = await getJSON(`data/loc/${id}.json`);
+      loc = await getJSON(`data/loc/${id}.json`);
     } catch {
-      $("#today").innerHTML = `<p class="none">Forecast for ${esc(meta.name)} could not be loaded.</p>`;
+      // Never leave another place's forecast on screen under this place's name.
+      state.loc = null; state.meta = meta;
+      document.body.dataset.state = "noplace";
+      $("#place-meta").textContent = `${meta.county} County`;
+      $("#today").innerHTML = `<h2 class="fail-h">No forecast for ${esc(meta.name)} on this phone</h2>
+        <p class="none">${navigator.onLine === false ? "You are offline, and this place has not been opened here before." : "The forecast could not be downloaded. The connection may be weak."}
+        Places opened before still work offline.</p>
+        <button type="button" class="btn retry" id="retry-place">Try again</button>`;
+      $("#retry-place").addEventListener("click", () => selectPlace(id));
       return;
     }
-    state.meta = meta;
+    if (!loc.days?.length) return;
+    state.loc = loc; state.meta = meta;
+    store.set("loc", id);
+    document.body.dataset.state = "ready";
+    updateAge();
+    renderFreshness();
     renderAll();
   }
 
   /* ---------- stages ---------- */
   function renderStages() {
     const box = $("#stages");
-    box.innerHTML = STAGES.map(([k, l]) => `<button type="button" class="chip" role="radio" aria-checked="${k === state.stage}" data-k="${k}">${l}</button>`).join("");
+    box.innerHTML = STAGES.map(([k, l]) => `<button type="button" class="chip" aria-pressed="${k === state.stage}" data-k="${k}">${l}</button>`).join("");
     box.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
       state.stage = b.dataset.k; store.set("stage", state.stage);
-      box.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-checked", c === b));
+      box.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c === b));
       if (state.loc) renderAll();
     }));
   }
@@ -193,6 +231,22 @@
   }
 
   /* ---------- render ---------- */
+  function currentDays() {
+    const t = todayEAT();
+    return state.loc.days.filter((d) => d.date >= t);
+  }
+  const isTodayDate = (d) => d.date === todayEAT();
+  function dayLabel(d) {
+    const diff = Math.round((parseDay(d.date) - parseDay(todayEAT())) / 864e5);
+    return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : parseDay(d.date).toLocaleDateString("en-GB", { weekday: "short", timeZone: "Africa/Nairobi" });
+  }
+  function sourceLine(days) {
+    const l = state.loc;
+    const span = !days.length ? "" : days.length === 1 ? dateShort(days[0].date) : `${dateShort(days[0].date)} to ${dateShort(days[days.length - 1].date)}`;
+    return `<p class="source">${esc(l.name)}, ${esc(l.county)} County · ${esc(REGION[l.region] || "")}${span ? ` · ${esc(span)}` : ""}<br>
+      Model forecast from Open-Meteo, updated ${esc(when(state.generatedAt))}. Alerts and bulletin from KMD.</p>`;
+  }
+
   function renderAll() {
     renderNotices();
     renderPlaceMeta();
@@ -212,7 +266,7 @@
   function daySummary(d) {
     if (d.mm >= 21) return `Heavy rain likely, about ${mm(d.mm)} mm`;
     if (d.rain_from != null && d.mm >= 1) {
-      const isToday = d.date === state.loc.days[0].date;
+      const isToday = isTodayDate(d);
       return isToday && d.rain_from <= nowEATHour()
         ? `Rain likely today, about ${mm(d.mm)} mm in all`
         : `Rain likely from ${hr(d.rain_from)}, about ${mm(d.mm)} mm`;
@@ -236,23 +290,31 @@
   }
 
   function renderToday() {
-    const d = state.loc.days[0];
+    const days = currentDays(), d = days[0];
+    if (!d) {
+      $("#today").innerHTML = `<h2 class="fail-h">This saved forecast has run out</h2><p class="none">It ended on ${esc(dateLong(state.loc.days[state.loc.days.length - 1].date))}. Connect to the internet to get the latest forecast.</p>${sourceLine([])}`;
+      return;
+    }
+    const label = isTodayDate(d) ? "Today" : dayLabel(d);
     $("#today").innerHTML = `
-      <p class="day-label">${esc(dateLong(d.date))} · ${esc(state.loc.name)}</p>
+      <p class="day-label">${esc(label)} · ${esc(dateLong(d.date))} · ${esc(state.loc.name)}</p>
       <div class="today-main">${icon(d.code)}<div><h2>${esc(daySummary(d))}</h2><p class="sub">High ${num(d.tmax)}°C, low ${num(d.tmin)}°C</p></div></div>
       <div class="facts">
         <div class="fact"><b>${mm(d.mm)} mm</b><span>rain</span></div>
-        <div class="fact"><b>${num(d.prob)}%</b><span>chance</span></div>
+        <div class="fact"><b>${num(d.prob)}%</b><span>rain ${esc(likely(d.prob))}</span></div>
         <div class="fact"><b>${num(d.rh)}%</b><span>humidity</span></div>
         <div class="fact"><b>${num(d.wind)}</b><span>wind km/h</span></div>
       </div>
-      <h3 class="eyebrow">Work windows today</h3>
-      ${flagItems(d, true)}`;
+      <h3 class="eyebrow">Work windows ${isTodayDate(d) ? "today" : esc(dateShort(d.date))}</h3>
+      ${flagItems(d, isTodayDate(d))}
+      ${sourceLine([d])}`;
   }
 
   function render48() {
-    const hs = state.loc.hourly || [];
-    if (!hs.length) { $("#chart48").innerHTML = '<p class="none">No hourly data.</p>'; return; }
+    // Only hours from now on (a saved copy may be opened hours or days later).
+    const nowKey = new Date().toLocaleString("sv-SE", { timeZone: "Africa/Nairobi" }).slice(0, 13).replace(" ", "T");
+    const hs = (state.loc.hourly || []).filter((x) => x.t.slice(0, 13) >= nowKey);
+    if (hs.length < 6) { $("#chart48").innerHTML = '<p class="none">No hourly forecast left in this saved copy. Connect to get the latest.</p>'; return; }
     const W = 480, H = 130, L = 26, R = 6, T = 8, B = 22, cw = (W - L - R) / hs.length;
     const max = Math.max(2, ...hs.map((x) => x.mm || 0));
     const top = Math.ceil(max);
@@ -272,25 +334,27 @@
       ${night}<line class="base" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>
       <text class="axis" x="${L - 4}" y="${y(top) + 8}" text-anchor="end">${top}</text><text class="axis" x="${L - 4}" y="${y(0)}" text-anchor="end">0</text>
       ${bars}${ticks}</svg>
-      <p class="hint">About ${mm(total)} mm expected over the next 48 hours. Shaded bands are night; darker bars mean a higher chance.</p>`;
+      <p class="hint">About ${mm(total)} mm expected over the next ${hs.length} hours. Shaded bands are night; darker bars mean a higher chance.</p>`;
   }
 
   function renderWeek() {
-    const ds = state.loc.days;
+    const ds = currentDays();
+    if (!ds.length) { $("#week").innerHTML = '<li class="none">No days left in this saved forecast.</li>'; $("#week-src").innerHTML = ""; return; }
     const lo = Math.min(...ds.map((d) => d.tmin)), hi = Math.max(...ds.map((d) => d.tmax)), span = Math.max(1, hi - lo);
     $("#week").innerHTML = ds.map((d, i) => {
       const hNow = nowEATHour();
       const fs = state.ageH > HIDE_H ? [] : d.flags.filter(showFlag)
-        .map((f) => (i === 0 && f.from_h != null && f.from_h <= hNow ? { ...f, from_h: hNow + 1 } : f))
+        .map((f) => (isTodayDate(d) && f.from_h != null && f.from_h <= hNow ? { ...f, from_h: hNow + 1 } : f))
         .filter((f) => !(f.to_h != null && f.to_h - f.from_h < 2));
       const left = ((d.tmin - lo) / span) * 100, width = ((d.tmax - d.tmin) / span) * 100;
       return `<li><div class="row">
-        <div class="d"><b>${esc(dayName(d.date, i))}</b><span>${esc(dateShort(d.date))}</span></div>
+        <div class="d"><b>${esc(dayLabel(d))}</b><span>${esc(dateShort(d.date))}</span></div>
         ${icon(d.code)}
-        <div class="rain"><b>${mm(d.mm)} mm</b><span>${num(d.prob)}%</span></div>
+        <div class="rain"><b>${mm(d.mm)} mm</b><span>${esc(likely(d.prob))} (${num(d.prob)}%)</span></div>
         <div class="temps"><span>${num(d.tmin)}°</span><span class="tbar"><i style="left:${left}%;width:${Math.max(4, width)}%"></i></span><span>${num(d.tmax)}°</span></div>
       </div>${fs.length ? `<div class="pills">${fs.map((f) => `<span class="pill ${state.rules[f.id].kind}" title="${esc(flagText(f))}">${esc(state.rules[f.id].label)}${f.from_h != null ? ` ${hr(f.from_h)}–${hr(f.to_h)}` : ""}</span>`).join("")}</div>` : ""}</li>`;
     }).join("");
+    $("#week-src").innerHTML = sourceLine(ds);
   }
 
   function renderAccuracy() {
@@ -301,9 +365,9 @@
         <div class="stat"><b>${a.rain_call_pct}%</b><span>rain / no-rain calls right</span></div>
         <div class="stat"><b>${num(a.mae_mm, 1)} mm</b><span>average rain error</span></div>
         <div class="stat"><b>${num(a.mae_tmax, 1)}°C</b><span>average high-temperature error</span></div></div>
-        <p>${a.n} days scored for ${esc(state.loc.name)}, ${esc(dateShort(a.first))} to ${esc(dateShort(a.last))}: each day's forecast made the day before, compared with ERA5 reanalysis.${all.n ? ` Across all ${state.index.locations.length} places: ${all.rain_call_pct}% of rain calls right over ${all.n} place-days.` : ""}</p>`;
+        <p>${a.n} days scored for ${esc(state.loc.name)}, ${esc(dateShort(a.first))} to ${esc(dateShort(a.last))}: each day's forecast made the day before, compared with weather records (ERA5 reanalysis).${all.n ? ` Across all ${state.index.locations.length} places: ${all.rain_call_pct}% of rain calls right over ${all.n} place-days.` : ""}</p>`;
     } else {
-      body = `<p>Building a track record. Every day the forecast for tomorrow is saved, then scored against ERA5 reanalysis about six days later, once that data is published. Scores appear here after five days have been scored for this place${a.n ? ` (${a.n} so far)` : ""}.</p>`;
+      body = `<p>Building a track record. Every day the forecast for tomorrow is saved, then checked against weather records (ERA5 reanalysis) about six days later, once that data is published. Scores appear here after five days have been scored for this place${a.n ? ` (${a.n} so far)` : ""}.</p>`;
     }
     $("#accuracy").innerHTML = `<div class="card-head"><h2 id="acc-h">How good are these forecasts?</h2><span class="hint">last 30 days</span></div>${body}
       <p><a href="data/scores.json">All scores</a> · <a href="methods.html#accuracy">How scoring works</a></p>`;
@@ -312,9 +376,10 @@
   /* ---------- share & print ---------- */
   function shareUrl() { const u = new URL(location.href); u.search = `?loc=${state.loc.id}`; u.hash = ""; return u.toString(); }
   function shareText() {
-    const d = state.loc.days[0];
-    const fs = d.flags.filter(showFlag).map((f) => state.rules[f.id].label).join(", ");
-    return `Coffee weather for ${state.loc.name}: today ${daySummary(d).toLowerCase()}, ${num(d.tmin)}–${num(d.tmax)}°C.${fs ? ` Work windows: ${fs}.` : ""} 7-day forecast:`;
+    const d = currentDays()[0];
+    if (!d) return `Coffee weather for ${state.loc.name}:`;
+    const fs = state.ageH > HIDE_H ? "" : d.flags.filter(showFlag).map((f) => state.rules[f.id].label).join(", ");
+    return `Coffee weather for ${state.loc.name}, ${dateLong(d.date)}: ${daySummary(d).toLowerCase()}, ${num(d.tmin)}–${num(d.tmax)}°C.${fs ? ` Work windows: ${fs}.` : ""} (Forecast updated ${when(state.generatedAt)}.) 7-day forecast:`;
   }
   function updateShareLinks() { $("#wa").href = `https://wa.me/?text=${encodeURIComponent(shareText() + " " + shareUrl())}`; }
   async function share() {
@@ -328,15 +393,16 @@
   function renderPrint() {
     const l = state.loc, a = state.index.alerts || {};
     const alerts = (a.active || []).map((x) => `<div class="alertbox"><strong>KMD alert: ${esc(x.headline)}</strong><br>${esc(x.description)}<br>Areas: ${esc(x.areas.join("; "))}${x.expires ? `. Valid until ${esc(when(x.expires))}` : ""}</div>`).join("");
-    const rows = l.days.map((d, i) => `<tr><td><strong>${esc(dayName(d.date, i))}</strong> ${esc(dateShort(d.date))}</td><td>${mm(d.mm)} mm (${num(d.prob)}%)</td><td>${num(d.tmin)}–${num(d.tmax)}°C</td>
+    const pdays = currentDays();
+    const rows = pdays.map((d) => `<tr><td><strong>${esc(dayLabel(d))}</strong> ${esc(dateShort(d.date))}</td><td>${mm(d.mm)} mm (${esc(likely(d.prob))}, ${num(d.prob)}%)</td><td>${num(d.tmin)}–${num(d.tmax)}°C</td>
       <td>${state.ageH > HIDE_H ? "—" : esc(d.flags.filter(showFlag).map(flagText).join(" ")) || "—"}</td></tr>`).join("");
     $("#print-sheet").innerHTML = `<div class="sheet"><h1>Coffee weather: ${esc(l.name)}, ${esc(l.county)}</h1>
-      <p class="lede">Week from ${esc(dateLong(l.days[0].date))}. Updated ${esc(when(state.index.generated_at))}. ${Number(l.elev).toLocaleString()} m.</p>
+      <p class="lede">${pdays.length ? `Week from ${esc(dateLong(pdays[0].date))}. ` : ""}Updated ${esc(when(state.generatedAt))}. ${esc(REGION[l.region] || "")}. ${Number(l.elev).toLocaleString()} m.</p>
       ${alerts}<table><thead><tr><th>Day</th><th>Rain (chance)</th><th>Low–high</th><th>Work windows</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="fine">Kahawa Advisory pilot. Model forecasts from Open-Meteo.com (CC BY 4.0); official alerts from the Kenya Meteorological Department. Work windows are provisional and describe the weather only. Follow official KMD alerts and the official spray programme. Online: ${esc(shareUrl())}</p></div>`;
   }
 
-  window.addEventListener("online", () => state.index && renderFreshness());
-  window.addEventListener("offline", () => state.index && renderFreshness());
+  window.addEventListener("online", () => state.loc && renderFreshness());
+  window.addEventListener("offline", () => state.loc && renderFreshness());
   document.addEventListener("DOMContentLoaded", init);
 })();
