@@ -105,18 +105,76 @@
     buildPickers();
     renderStages();
     renderNotices();
-    await selectPlace(initialPlace());
+    const start = initialPlace();
+    await selectPlace(start.id, { save: start.save });
+    initGeo(start.firstVisit);
     $("#share").addEventListener("click", share);
     $("#print").addEventListener("click", () => window.print());
   }
 
+  // Order: a link to a place (?loc=) > the place this phone chose before > a default while we look for the nearest place.
+  // Only a place the person chose (picker, "Use my location", or a link opened before any choice) is saved.
   function initialPlace() {
     const q = new URLSearchParams(location.search).get("loc");
     const ids = new Set(state.index.locations.map((l) => l.id));
-    if (q && ids.has(q)) return q;
     const saved = store.get("loc");
-    if (saved && ids.has(saved)) return saved;
-    return ids.has("othaya") ? "othaya" : state.index.locations[0]?.id;
+    const hasSaved = saved && ids.has(saved);
+    if (q && ids.has(q)) return { id: q, save: !hasSaved, firstVisit: false };
+    if (hasSaved) return { id: saved, save: true, firstVisit: false };
+    return { id: ids.has("othaya") ? "othaya" : state.index.locations[0]?.id, save: false, firstVisit: true };
+  }
+
+  /* ---------- nearest place (location is used on this phone only, never sent anywhere) ---------- */
+  const NEAR_KM = 80;
+  function km(a, b) {
+    const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(h));
+  }
+  function nearestPlace(pos) {
+    let best = null;
+    for (const l of state.index.locations) {
+      const d = km(pos, l);
+      if (!best || d < best.d) best = { l, d };
+    }
+    return best;
+  }
+  function geoStatus(html) { const el = $("#geo-status"); el.innerHTML = html; el.hidden = !html; }
+  function findNearest(auto) {
+    if (!("geolocation" in navigator) || !window.isSecureContext) {
+      if (!auto) geoStatus("This phone cannot share its location with the page. Choose your county and place above.");
+      return;
+    }
+    store.set("geo.asked", "1");
+    geoStatus("Finding the coffee area nearest to you…");
+    const btn = $("#geo-btn"); btn.disabled = true;
+    navigator.geolocation.getCurrentPosition(async (p) => {
+      btn.disabled = false;
+      const near = nearestPlace({ lat: p.coords.latitude, lon: p.coords.longitude });
+      if (!near) return geoStatus("");
+      const dist = Math.max(1, Math.round(near.d));
+      if (near.d > NEAR_KM) {
+        geoStatus(`You seem to be far from the coffee areas covered here. The nearest is ${esc(near.l.name)}, ${esc(near.l.county)} County, about ${dist} km away. Choose your area above.`);
+        return;
+      }
+      if (near.l.id !== state.meta?.id) await selectPlace(near.l.id, { save: true });
+      else store.set("loc", near.l.id);
+      geoStatus(`Showing ${esc(near.l.name)}, the coffee area nearest to you (about ${dist} km). You can change it above. Your location stays on this phone.`);
+    }, (err) => {
+      btn.disabled = false;
+      if (auto) { geoStatus(""); return; }
+      geoStatus(err.code === 1
+        ? "Location is turned off for this page. Choose your county and place above, or allow location in your browser settings."
+        : "Your location could not be found just now. Choose your county and place above, or try again outdoors.");
+    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 864e5 });
+  }
+  function initGeo(firstVisit) {
+    const btn = $("#geo-btn");
+    if (!("geolocation" in navigator) || !window.isSecureContext) { btn.hidden = true; return; }
+    btn.hidden = false;
+    btn.addEventListener("click", () => findNearest(false));
+    // Ask once, on the very first visit, so a new visitor opens on their own area.
+    if (firstVisit && !store.get("geo.asked")) findNearest(true);
   }
 
   /* ---------- freshness ---------- */
@@ -154,21 +212,20 @@
     $("#county").innerHTML = counties.map((c) => `<option>${esc(c)}</option>`).join("");
     $("#county").addEventListener("change", () => {
       const first = state.index.locations.filter((l) => l.county === $("#county").value).sort((a, b) => a.name.localeCompare(b.name))[0];
-      if (first) selectPlace(first.id);
+      if (first) { geoStatus(""); selectPlace(first.id, { save: true }); }
     });
-    $("#place").addEventListener("change", () => selectPlace($("#place").value));
+    $("#place").addEventListener("change", () => { geoStatus(""); selectPlace($("#place").value, { save: true }); });
   }
   function fillPlaces(county, id) {
     const ls = state.index.locations.filter((l) => l.county === county).sort((a, b) => a.name.localeCompare(b.name));
     $("#place").innerHTML = ls.map((l) => `<option value="${esc(l.id)}"${l.id === id ? " selected" : ""}>${esc(l.name)}</option>`).join("");
   }
 
-  async function selectPlace(id) {
+  async function selectPlace(id, { save = true } = {}) {
     const meta = state.index.locations.find((l) => l.id === id);
     if (!meta) return;
     $("#county").value = meta.county;
     fillPlaces(meta.county, id);
-    const url = new URL(location.href); url.searchParams.set("loc", id); history.replaceState(null, "", url);
     let loc;
     try {
       loc = await getJSON(`data/loc/${id}.json`);
@@ -181,12 +238,16 @@
         <p class="none">${navigator.onLine === false ? "You are offline, and this place has not been opened here before." : "The forecast could not be downloaded. The connection may be weak."}
         Places opened before still work offline.</p>
         <button type="button" class="btn retry" id="retry-place">Try again</button>`;
-      $("#retry-place").addEventListener("click", () => selectPlace(id));
+      $("#retry-place").addEventListener("click", () => selectPlace(id, { save }));
       return;
     }
     if (!loc.days?.length) return;
     state.loc = loc; state.meta = meta;
-    store.set("loc", id);
+    if (save) store.set("loc", id);
+    // The address shows ?loc= only for a place other than this phone's saved one, so bookmarks and refreshes open the right place.
+    const url = new URL(location.href);
+    if (id === store.get("loc")) url.searchParams.delete("loc"); else url.searchParams.set("loc", id);
+    history.replaceState(null, "", url);
     document.body.dataset.state = "ready";
     updateAge();
     renderFreshness();

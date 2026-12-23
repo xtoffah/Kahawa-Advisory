@@ -159,6 +159,14 @@ h1.brand-name{margin:0}
 body[data-state="nodata"] .data,body[data-state="nodata"] .place,body[data-state="nodata"] #notices{display:none}
 body[data-state="noplace"] .data:not(#today):not(.stage),body[data-state="noplace"] .place .actions{display:none}
 
+/* nearest place */
+.geo-status{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--watch-bg);font-size:.85rem;line-height:1.4}
+.linkbtn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--sky);background:none;border:0;padding:8px 2px;min-height:40px;cursor:pointer}
+.linkbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.linkbtn:disabled{opacity:.6;cursor:progress}
+.linkbtn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+body[data-state="nodata"] .linkbtn{display:none}
+
 /* how to use */
 .howto-open{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--leaf);border-radius:0 var(--r) var(--r) 0;padding:12px 14px}
 .howto-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
